@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Voice Diary">
+<meta name="theme-color" content="#1d1224">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Voice Diary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, intimate, a diary you speak to at night
+   IDEA: a single glowing record lamp on a dark plum desk
+   PICTURE: the big coral button, breathing with your voice
+   COLOUR/TYPE: plum ground, coral lamp, lilac support; Instrument Serif dates, Figtree text
+   LAYOUT: one-thumb phone app, record tab + notes tab, sheets for detail/settings */
+:root{--bg:#1d1224;--card:#291b31;--card2:#33233c;--line:#41304b;--ink:#f7edf3;--mute:#b9a5c0;--acc:#ff5c72;--acc2:#b596e6;--ok:#86d9ae;--warn:#ffc46b;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,sans-serif;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.serif{font-family:"Instrument Serif",Georgia,serif;font-weight:400}
+.app{height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+main{flex:1;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 20px 28px;display:none}
+.view.on{display:block}
+.btn{min-height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--card2);font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#2a0710}
+.btn.ghost{background:transparent}
+.btn:focus-visible,.icon:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+.icon{width:44px;height:44px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;color:var(--mute)}
+.icon svg{width:24px;height:24px}
+.banner{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px 10px 16px;margin:0 0 10px;font-size:14px;color:var(--mute)}
+.banner .btn{min-height:36px;font-size:14px;padding:0 12px;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<main>
+
+<style>
+#recView.on{display:flex;flex-direction:column}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.date{font-size:40px;line-height:1.05;margin:6px 0 2px;text-wrap:balance}
+.sub{color:var(--mute);margin:0;font-size:15px}
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:16px 0;min-height:360px}
+.recwrap{position:relative;width:min(68vw,280px);aspect-ratio:1;display:grid;place-items:center}
+.halo{position:absolute;inset:-6%;border-radius:50%;background:radial-gradient(circle,rgba(255,92,114,.42) 0%,rgba(255,92,114,.12) 45%,transparent 70%);transform:scale(var(--lvl,1));transition:transform .09s linear;opacity:.55}
+[data-state=rec] .halo{opacity:1}
+.ring{position:absolute;inset:4%;border-radius:50%;border:1px solid rgba(255,92,114,.28)}
+#recBtn{position:relative;width:76%;aspect-ratio:1;border-radius:50%;border:0;background:radial-gradient(circle at 34% 28%,#ff9aa7 0%,#ff5c72 52%,#cf3350 100%);box-shadow:0 24px 60px -14px rgba(255,92,114,.7),inset 0 -10px 24px rgba(80,0,20,.28),inset 0 6px 14px rgba(255,255,255,.25);display:grid;place-items:center;color:#3a0914;transition:transform .15s}
+#recBtn:active{transform:scale(.96)}
+#recBtn svg{width:34%;height:34%}
+#recBtn .stop{display:none}
+[data-state=rec] #recBtn .mic{display:none}
+[data-state=rec] #recBtn .stop{display:block;width:26%;height:26%}
+#timer{font-size:44px;font-variant-numeric:tabular-nums;letter-spacing:.02em;min-height:1.2em;line-height:1.2}
+.hint{color:var(--mute);font-size:15px;margin:0;text-align:center}
+.review{display:none;width:100%;max-width:420px;flex-direction:column;gap:12px}
+[data-state=review] .review{display:flex}
+[data-state=review] .recwrap,[data-state=review] .hint{display:none}
+.review audio{width:100%}
+.review .row{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.streak{display:flex;justify-content:center;gap:6px;margin-top:4px}
+.streak i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.streak i.on{background:var(--acc2)}
+.streak i.today{outline:2px solid var(--acc2);outline-offset:2px}
+.streakTxt{color:var(--mute);font-size:13px;text-align:center;margin:6px 0 0}
+</style>
+<section id="recView" class="view on" data-state="idle">
+  <div class="top">
+    <div>
+      <h1 class="date serif" id="today"></h1>
+      <p class="sub" id="prompt">How was today?</p>
+    </div>
+    <button class="icon" id="gearBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div id="banners" style="margin-top:12px"></div>
+  <div class="stage">
+    <div class="recwrap">
+      <div class="halo"></div><div class="ring"></div>
+      <button id="recBtn" aria-label="Start recording">
+        <svg class="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+        <svg class="stop" viewBox="0 0 10 10"><rect width="10" height="10" rx="2" fill="currentColor"/></svg>
+      </button>
+    </div>
+    <div id="timer">0:00</div>
+    <p class="hint" id="hint">Tap to start talking</p>
+    <div class="review">
+      <audio id="preview" controls playsinline></audio>
+      <div class="row"><button class="btn" id="discardBtn">Discard</button><button class="btn pri" id="saveBtn">Save note</button></div>
+    </div>
+  </div>
+  <div>
+    <div class="streak" id="streak"></div>
+    <p class="streakTxt" id="streakTxt"></p>
+  </div>
+</section>
+
+<style>
+.nhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:6px 0 12px}
+.nhead h1{font-size:40px;line-height:1.05;margin:0}
+.count{color:var(--mute);font-size:14px;white-space:nowrap}
+.search{position:sticky;top:-12px;z-index:2;background:var(--bg);padding:6px 0 12px}
+.search input{width:100%;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 16px 0 44px;font-size:16px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9a5c0' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:20px;background-position:14px center}
+.month{font-size:13px;color:var(--mute);margin:18px 0 8px;font-weight:600}
+.note{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin:0 0 10px}
+.note .meta{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute)}
+.note .meta b{color:var(--ink);font-weight:600}
+.note .meta span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.note p{margin:6px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
+mark{background:rgba(181,150,230,.35);color:var(--ink);border-radius:3px;padding:0 1px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--card2);color:var(--warn);margin-top:6px}
+.pill.err{color:var(--acc)}
+.cloud{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--line);margin-left:6px;vertical-align:middle}
+.cloud.on{background:var(--ok)}
+.empty{text-align:center;color:var(--mute);padding:60px 20px}
+.empty .serif{font-size:28px;color:var(--ink);display:block;margin-bottom:6px}
+</style>
+<section id="notesView" class="view">
+  <div class="nhead"><h1 class="serif">Your notes</h1><span class="count" id="count"></span></div>
+  <div class="search"><input id="q" type="search" placeholder="Search transcripts" autocomplete="off" aria-label="Search transcripts"></div>
+  <div id="list"></div>
+</section>
+
+</main>
+
+<style>
+nav{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+nav button{height:58px;border:0;background:none;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--ink)}
+nav button.on svg{color:var(--acc)}
+</style>
+<nav>
+  <button data-tab="recView" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>Record</button>
+  <button data-tab="notesView"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg>Notes</button>
+</nav>
+</div>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:10;background:var(--bg);display:none;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.sheet.on{display:flex}
+.sbar{display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid var(--line)}
+.sbar h2{font-size:17px;margin:0;font-weight:600;flex:1}
+.sbody{flex:1;overflow-y:auto;padding:18px 20px calc(30px + env(safe-area-inset-bottom))}
+.dtitle{font-size:34px;line-height:1.05;margin:0 0 4px}
+.dsub{color:var(--mute);margin:0 0 16px;font-size:15px}
+#dAudio{width:100%;margin:0 0 6px}
+.amsg{font-size:14px;color:var(--mute);margin:0 0 8px}
+#dText{width:100%;min-height:200px;border:1px solid transparent;border-radius:14px;background:var(--card);padding:16px;font-size:17px;line-height:1.6;resize:none}
+#dText:focus{border-color:var(--line)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.acts .btn{flex:1 1 auto}
+.btn.danger{color:var(--acc)}
+.field{margin:0 0 18px}
+.field label{display:block;font-weight:600;margin-bottom:6px}
+.field input{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.help{font-size:13px;color:var(--mute);margin:6px 0 0}
+.help code{background:var(--card2);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere;font-size:12px}
+.group{border-top:1px solid var(--line);padding-top:18px;margin-top:22px}
+.group h3{font-size:22px;margin:0 0 12px}
+.status{font-size:14px;margin:0 0 12px;color:var(--mute)}
+.status b.ok{color:var(--ok)}.status b.bad{color:var(--warn)}
+#toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;z-index:20;transition:.25s;pointer-events:none;max-width:calc(100% - 40px);text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+
+<div class="sheet" id="detail" role="dialog" aria-label="Note">
+  <div class="sbar"><button class="icon" data-close aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 5-7 7 7 7"/></svg></button><h2>Note</h2></div>
+  <div class="sbody">
+    <h1 class="dtitle serif" id="dTitle"></h1>
+    <p class="dsub" id="dSub"></p>
+    <audio id="dAudio" controls playsinline preload="metadata"></audio>
+    <p class="amsg" id="dAmsg"></p>
+    <div id="dStatus"></div>
+    <textarea id="dText" placeholder="No transcript yet"></textarea>
+    <div class="acts">
+      <button class="btn pri" id="dSave" hidden>Save changes</button>
+      <button class="btn" id="dRetry" hidden>Transcribe again</button>
+      <button class="btn" id="dCopy">Copy text</button>
+      <button class="btn danger" id="dDel">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="settings" role="dialog" aria-label="Settings">
+  <div class="sbar"><button class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><h2>Settings</h2></div>
+  <div class="sbody">
+    <h3 class="serif" style="font-size:22px;margin:0 0 12px">Transcription</h3>
+    <div class="field"><label for="sKey">OpenAI API key</label><input id="sKey" type="password" autocomplete="off" placeholder="sk-..."><p class="help">Stored only on this phone. Sent only to api.openai.com.</p></div>
+    <div class="field"><label for="sModel">Model</label><input id="sModel" list="models" autocomplete="off"><datalist id="models"><option value="gpt-transcribe"><option value="gpt-4o-transcribe"><option value="gpt-4o-mini-transcribe"><option value="whisper-1"></datalist></div>
+    <div class="field"><label for="sLang">Language (optional)</label><input id="sLang" autocomplete="off" placeholder="e.g. en"><p class="help">Two-letter code. Leave blank to auto-detect.</p></div>
+
+    <div class="group">
+      <h3 class="serif">Google Drive backup</h3>
+      <p class="status" id="driveStatus"></p>
+      <div class="field"><label for="sCid">Google OAuth client ID</label><input id="sCid" autocomplete="off" placeholder="1234-abc.apps.googleusercontent.com">
+        <p class="help">In Google Cloud, add <code id="sOrigin"></code> as an authorised JavaScript origin and <code id="sRedirect"></code> as an authorised redirect URI.</p></div>
+      <div class="acts">
+        <button class="btn pri" id="sConnect">Connect Google Drive</button>
+        <button class="btn" id="sSync">Sync now</button>
+        <button class="btn ghost" id="sDisconnect">Disconnect</button>
+      </div>
+      <p class="help" style="margin-top:12px">Notes go in a <b>Voice Diary</b> folder in your Drive: one audio file and one .txt transcript per note, plus <code>notes.json</code> which lets other devices load your history.</p>
+    </div>
+    <div class="group">
+      <h3 class="serif">Daily reminder</h3>
+      <p class="help" style="font-size:14px">The daily nudge lives in the iPhone Reminders app, so it arrives even when this app is closed. Tap the reminder, then open Voice Diary from your Home Screen.</p>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const LS={get:(k,d='')=>{try{const v=localStorage.getItem('vd.'+k);return v==null?d:v}catch{return d}},set:(k,v)=>{try{v==null?localStorage.removeItem('vd.'+k):localStorage.setItem('vd.'+k,v)}catch{}}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const fmtDur=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${pad(m)}:${pad(x)}`:`${m}:${pad(x)}`};
+const dayKey=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const longDate=t=>new Date(t).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const shortDate=t=>new Date(t).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+const timeOf=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+const fileBase=t=>{const d=new Date(t);return `${dayKey(t)} ${pad(d.getHours())}-${pad(d.getMinutes())} Voice note`};
+const ext=m=>/mp4|m4a|aac/.test(m)?'m4a':/webm/.test(m)?'webm':/ogg/.test(m)?'ogg':/wav/.test(m)?'wav':/mpeg|mp3/.test(m)?'mp3':'m4a';
+const newId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
+let toastT;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3200)}
+
+/* ---------- local storage (IndexedDB) ---------- */
+let dbp;
+function db(){return dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('voicediary',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('notes',{keyPath:'id'});d.createObjectStore('audio',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function tx(store,mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction(store,mode);let out;const r=fn(t.objectStore(store));if(r)r.onsuccess=()=>{out=r.result};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)})}
+const putNote=n=>tx('notes','readwrite',s=>s.put(n));
+const getNote=id=>tx('notes','readonly',s=>s.get(id));
+const allNotes=async()=>((await tx('notes','readonly',s=>s.getAll()))||[]).sort((a,b)=>b.createdAt-a.createdAt);
+const delNote=id=>tx('notes','readwrite',s=>s.delete(id));
+async function putAudio(id,blob){const buf=await blob.arrayBuffer();return tx('audio','readwrite',s=>s.put({id,buf,type:blob.type}))}
+async function getAudioLocal(id){const r=await tx('audio','readonly',s=>s.get(id));return r?new Blob([r.buf],{type:r.type}):null}
+const delAudio=id=>tx('audio','readwrite',s=>s.delete(id));
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
+
+/* ---------- recording ---------- */
+const MIMES=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
+let rec=null,stream=null,chunks=[],recStart=0,tick=null,actx=null,an=null,pending=null;
+const recView=$('#recView');
+function setRecUI(s){recView.dataset.state=s;$('#recBtn').setAttribute('aria-label',s==='rec'?'Stop recording':'Start recording');$('#hint').textContent=s==='rec'?'Tap to stop':'Tap to start talking';if(s==='idle')$('#timer').textContent='0:00'}
+async function startRec(){
+  if(!navigator.mediaDevices||!window.MediaRecorder){toast('This browser cannot record audio.');return}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){toast('Microphone blocked. Allow it for this app in iPhone Settings.');return}
+  const mime=MIMES.find(m=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))||'';
+  try{rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined)}catch{rec=new MediaRecorder(stream)}
+  chunks=[];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  rec.onstop=onStopped;
+  rec.start(1000);
+  recStart=Date.now();
+  setRecUI('rec');
+  tick=setInterval(()=>{$('#timer').textContent=fmtDur((Date.now()-recStart)/1000)},250);
+  startMeter();
+}
+function startMeter(){
+  try{
+    actx=new (window.AudioContext||window.webkitAudioContext)();
+    const src=actx.createMediaStreamSource(stream);an=actx.createAnalyser();an.fftSize=512;src.connect(an);
+    const d=new Uint8Array(an.fftSize);
+    const loop=()=>{if(!an)return;an.getByteTimeDomainData(d);let s=0;for(let i=0;i<d.length;i++){const x=(d[i]-128)/128;s+=x*x}
+      const rms=Math.sqrt(s/d.length);document.documentElement.style.setProperty('--lvl',(1+Math.min(rms*5,.5)).toFixed(3));requestAnimationFrame(loop)};
+    loop();
+  }catch{}
+}
+function onStopped(){
+  const type=(rec&&rec.mimeType)||(chunks[0]&&chunks[0].type)||'audio/mp4';
+  const blob=new Blob(chunks,{type});
+  const duration=(Date.now()-recStart)/1000;
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=null;an=null;rec=null;try{actx&&actx.close()}catch{}actx=null;
+  document.documentElement.style.setProperty('--lvl','1');
+  if(duration<1||!blob.size){setRecUI('idle');toast('Too short, nothing saved.');return}
+  pending={blob,duration,type,start:recStart};
+  $('#preview').src=URL.createObjectURL(blob);
+  setRecUI('review');
+}
+$('#recBtn').onclick=()=>{if(rec&&rec.state==='recording'){clearInterval(tick);rec.stop()}else if(!pending)startRec()};
+function clearPending(){const a=$('#preview');a.pause();if(a.src)URL.revokeObjectURL(a.src);a.removeAttribute('src');a.load();pending=null;setRecUI('idle')}
+$('#discardBtn').onclick=()=>{if(confirm('Discard this recording?'))clearPending()};
+$('#saveBtn').onclick=async()=>{
+  const p=pending;if(!p)return;
+  const id=newId();
+  try{await putAudio(id,p.blob);await putNote({id,createdAt:p.start,updatedAt:Date.now(),duration:p.duration,mime:p.type,text:'',status:'pending'})}
+  catch(e){toast('Could not save: '+e.message);return}
+  clearPending();
+  toast(LS.get('openaiKey')?'Saved. Transcribing…':'Saved. Add an OpenAI key to transcribe.');
+  await render();
+  transcribeQueue();
+};
+
+/* ---------- transcription ---------- */
+let tq=false;
+async function transcribeQueue(){
+  if(tq)return;tq=true;
+  try{for(const n of await allNotes()){if(n.status==='pending'&&LS.get('openaiKey')&&await getAudioLocal(n.id))await transcribe(n)}}
+  finally{tq=false}
+  sync();
+}
+async function transcribe(n){
+  const key=LS.get('openaiKey');if(!key){toast('Add your OpenAI key in Settings');return}
+  n.status='transcribing';await putNote(n);render();refreshDetail(n.id);
+  try{
+    const blob=await getAudio(n);if(!blob)throw new Error('Audio not available on this device');
+    const fd=new FormData();
+    fd.append('file',blob,'note.'+ext(n.mime));
+    fd.append('model',LS.get('model','gpt-transcribe')||'gpt-transcribe');
+    const lang=LS.get('lang').trim();if(lang)fd.append('language',lang);
+    const r=await fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+key},body:fd});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error((j.error&&j.error.message)||('OpenAI error '+r.status));
+    n.text=(j.text||'').trim();n.status='ready';n.error='';n.dirty=true;
+  }catch(e){n.status='error';n.error=String(e.message||e)}
+  n.updatedAt=Date.now();await putNote(n);render();refreshDetail(n.id);
+}
+
+/* ---------- Google Drive ---------- */
+const G='https://www.googleapis.com';
+const redirectUri=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+const token=()=>{const t=LS.get('gToken'),e=+LS.get('gExp',0);return t&&Date.now()<e-60000?t:''};
+const linked=()=>!!LS.get('gLinked');
+class NeedAuth extends Error{}
+function connectDrive(){
+  const cid=LS.get('gClientId').trim();
+  if(!cid){openSettings();toast('Add your Google OAuth client ID first');return}
+  const state=Math.random().toString(36).slice(2);LS.set('gState',state);
+  const p=new URLSearchParams({client_id:cid,redirect_uri:redirectUri(),response_type:'token',scope:'https://www.googleapis.com/auth/drive.file',include_granted_scopes:'true',state});
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p;
+}
+function readAuthHash(){
+  const h=location.hash;if(!/access_token=|error=/.test(h))return;
+  const p=new URLSearchParams(h.slice(1));
+  history.replaceState(null,'',location.pathname+location.search);
+  if(p.get('state')!==LS.get('gState'))return;
+  if(p.get('error')){toast('Google sign-in was cancelled');return}
+  LS.set('gToken',p.get('access_token'));LS.set('gExp',String(Date.now()+(+p.get('expires_in')||3600)*1000));LS.set('gLinked','1');
+  toast('Google Drive connected');
+}
+async function gfetch(url,opt={}){
+  const t=token();if(!t)throw new NeedAuth();
+  const r=await fetch(url.startsWith('http')?url:G+url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}});
+  if(r.status===401){LS.set('gToken',null);throw new NeedAuth()}
+  if(!r.ok){const j=await r.json().catch(()=>({}));const e=new Error((j.error&&j.error.message)||('Drive error '+r.status));e.status=r.status;throw e}
+  return r;
+}
+const gjson=async(u,o)=>(await gfetch(u,o)).json();
+async function ensureFolder(){
+  let id=LS.get('folderId');
+  if(id){try{const f=await gjson(`/drive/v3/files/${id}?fields=id,trashed`);if(!f.trashed)return id}catch(e){if(e instanceof NeedAuth)throw e}}
+  const q=encodeURIComponent("name='Voice Diary' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+  const l=await gjson(`/drive/v3/files?q=${q}&fields=files(id)&orderBy=createdTime`);
+  id=(l.files[0]&&l.files[0].id)||(await gjson('/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Voice Diary',mimeType:'application/vnd.google-apps.folder'})})).id;
+  LS.set('folderId',id);LS.set('indexId',null);return id;
+}
+async function upload(meta,blob){
+  const b='vd'+Math.random().toString(36).slice(2);
+  const body=new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${blob.type||'application/octet-stream'}\r\n\r\n`,blob,`\r\n--${b}--`]);
+  return (await gjson('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body})).id;
+}
+const replaceMedia=(id,blob)=>gfetch(`/upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':blob.type},body:blob});
+async function findIndex(folder){
+  let id=LS.get('indexId');if(id)return id;
+  const q=encodeURIComponent(`name='notes.json' and '${folder}' in parents and trashed=false`);
+  const l=await gjson(`/drive/v3/files?q=${q}&fields=files(id)`);
+  id=(l.files[0]&&l.files[0].id)||'';if(id)LS.set('indexId',id);return id;
+}
+const pick=n=>({id:n.id,createdAt:n.createdAt,updatedAt:n.updatedAt,duration:n.duration,mime:n.mime,text:n.text||'',status:n.status,error:n.error||'',driveAudioId:n.driveAudioId||'',driveTextId:n.driveTextId||''});
+const textFile=n=>`${longDate(n.createdAt)}, ${timeOf(n.createdAt)} (${fmtDur(n.duration)})\n\n${n.text}\n`;
+let syncing=false,syncState='',syncErr='';
+function setSync(s,e=''){syncState=s;syncErr=e;renderBanners();renderDriveStatus()}
+async function sync(manual){
+  if(syncing)return;
+  if(!linked()){if(manual)toast('Connect Google Drive first');return}
+  if(!token()){setSync('auth');if(manual)connectDrive();return}
+  syncing=true;setSync('busy');
+  try{
+    const folder=await ensureFolder();
+    let idxId=await findIndex(folder),remote={notes:[],deleted:[]};
+    if(idxId){try{remote=await gjson(`/drive/v3/files/${idxId}?alt=media`)}catch(e){if(e instanceof NeedAuth)throw e;if(e.status===404){idxId='';LS.set('indexId',null)}else throw e}}
+    const trash=JSON.parse(LS.get('trash','[]'));
+    const deleted=new Set([...(remote.deleted||[]),...trash.map(t=>t.id)]);
+    for(const t of trash)for(const fid of [t.a,t.t])if(fid){try{await gfetch(`/drive/v3/files/${fid}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})})}catch(e){if(e instanceof NeedAuth)throw e}}
+    LS.set('trash','[]');
+    const byId=new Map();
+    for(const r of remote.notes||[])if(!deleted.has(r.id))byId.set(r.id,r);
+    const local=await allNotes();
+    for(const n of local){
+      if(deleted.has(n.id)){await delNote(n.id);await delAudio(n.id);continue}
+      const base=fileBase(n.createdAt),r=byId.get(n.id);
+      if(r&&(r.updatedAt||0)>(n.updatedAt||0)){Object.assign(n,r,{dirty:false});await putNote(n);continue}
+      if(!n.driveAudioId){const blob=await getAudioLocal(n.id);if(blob){n.driveAudioId=await upload({name:base+'.'+ext(n.mime),parents:[folder],appProperties:{vd:n.id}},blob);await putNote(n)}}
+      if(n.status==='ready'&&(n.dirty||!n.driveTextId)){
+        const tb=new Blob([textFile(n)],{type:'text/plain'});
+        if(n.driveTextId)await replaceMedia(n.driveTextId,tb);else n.driveTextId=await upload({name:base+'.txt',parents:[folder],appProperties:{vd:n.id}},tb);
+        n.dirty=false;await putNote(n);
+      }
+      if(n.driveAudioId)byId.set(n.id,pick(n));
+    }
+    const have=new Set(local.map(n=>n.id));
+    for(const r of byId.values())if(!have.has(r.id))await putNote({...r,dirty:false});
+    const out={v:1,notes:[...byId.values()].sort((a,b)=>b.createdAt-a.createdAt),deleted:[...deleted].slice(-5000)};
+    const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
+    if(idxId)await replaceMedia(idxId,blob);else LS.set('indexId',await upload({name:'notes.json',parents:[folder]},blob));
+    LS.set('lastSync',String(Date.now()));setSync('ok');
+    if(manual)toast('Synced with Google Drive');
+  }catch(e){
+    if(e instanceof NeedAuth){setSync('auth');if(manual)connectDrive()}
+    else{setSync('err',e.message);if(manual)toast('Sync failed: '+e.message)}
+  }finally{syncing=false;render()}
+}
+async function getAudio(n){
+  let b=await getAudioLocal(n.id);if(b)return b;
+  if(!n.driveAudioId||!token())return null;
+  const r=await gfetch(`/drive/v3/files/${n.driveAudioId}?alt=media`);
+  b=new Blob([await r.arrayBuffer()],{type:n.mime||'audio/mp4'});
+  await putAudio(n.id,b);return b;
+}
+
+/* ---------- rendering ---------- */
+let notes=[];
+async function render(){notes=await allNotes();renderHome();renderList();renderBanners()}
+function renderHome(){
+  $('#today').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+  const days=new Set(notes.map(n=>dayKey(n.createdAt)));
+  const todayK=dayKey(Date.now());
+  $('#prompt').textContent=days.has(todayK)?"Today's entry is in. Add another?":(new Date().getHours()<12?'Good morning. What is on your mind?':'How was today?');
+  let streak=0;const d=new Date();if(!days.has(todayK))d.setDate(d.getDate()-1);
+  while(days.has(dayKey(d))){streak++;d.setDate(d.getDate()-1)}
+  const dots=[];for(let i=6;i>=0;i--){const x=new Date();x.setDate(x.getDate()-i);const k=dayKey(x);dots.push(`<i class="${days.has(k)?'on':''} ${i===0?'today':''}" title="${esc(shortDate(x))}"></i>`)}
+  $('#streak').innerHTML=dots.join('');
+  $('#streakTxt').textContent=notes.length?(streak?`${streak}-day streak · ${notes.length} note${notes.length>1?'s':''}`:'Last 7 days'):'Your last 7 days will fill in here';
+}
+function renderBanners(){
+  const out=[];
+  if(!LS.get('openaiKey'))out.push(['Add your OpenAI key to transcribe notes.','Settings','settings']);
+  const unsynced=notes.filter(n=>!n.driveAudioId).length;
+  if(linked()&&(syncState==='auth'||!token())&&unsynced)out.push([`${unsynced} note${unsynced>1?'s':''} waiting to back up.`,'Reconnect Drive','connect']);
+  else if(!linked()&&notes.length&&!LS.get('hideDrive'))out.push(['Notes are only on this phone. Back them up to Google Drive.','Set up','settings']);
+  if(syncState==='err')out.push(['Drive sync failed: '+syncErr,'Retry','sync']);
+  $('#banners').innerHTML=out.map(([t,b,a])=>`<div class="banner"><span>${esc(t)}</span><button class="btn" data-act="${a}">${esc(b)}</button></div>`).join('');
+}
+$('#banners').onclick=e=>{const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act;if(k==='settings')openSettings();else if(k==='connect')connectDrive();else sync(true)};
+function snippet(text,q){
+  if(!text)return '';
+  if(!q)return esc(text.slice(0,260));
+  const i=text.toLowerCase().indexOf(q);if(i<0)return esc(text.slice(0,260));
+  const s=Math.max(0,i-60),part=text.slice(s,s+260);
+  return (s?'…':'')+esc(part).replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'),'gi'),m=>`<mark>${m}</mark>`);
+}
+function renderList(){
+  const q=$('#q').value.trim().toLowerCase();
+  const list=q?notes.filter(n=>(n.text||'').toLowerCase().includes(q)||longDate(n.createdAt).toLowerCase().includes(q)):notes;
+  $('#count').textContent=q?`${list.length} of ${notes.length}`:`${notes.length} note${notes.length===1?'':'s'}`;
+  if(!list.length){$('#list').innerHTML=q?`<div class="empty"><span class="serif">Nothing found</span>No transcript mentions “${esc(q)}”.</div>`:`<div class="empty"><span class="serif">No notes yet</span>Your first recording will appear here.</div>`;return}
+  let month='',html='';
+  for(const n of list){
+    const m=new Date(n.createdAt).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+    if(m!==month){month=m;html+=`<div class="month">${esc(m)}</div>`}
+    const pill=n.status==='ready'?'':n.status==='error'?'<span class="pill err">Transcription failed</span>':n.status==='transcribing'?'<span class="pill">Transcribing…</span>':'<span class="pill">Waiting to transcribe</span>';
+    html+=`<button class="note" data-id="${esc(n.id)}"><div class="meta"><b>${esc(shortDate(n.createdAt))} · ${esc(timeOf(n.createdAt))}<i class="cloud ${n.driveAudioId?'on':''}" title="${n.driveAudioId?'Backed up':'Only on this phone'}"></i></b><span>${fmtDur(n.duration)}</span></div>${n.text?`<p>${snippet(n.text,q)}</p>`:''}${pill}</button>`;
+  }
+  $('#list').innerHTML=html;
+}
+$('#q').oninput=renderList;
+$('#list').onclick=e=>{const b=e.target.closest('.note');if(b)openNote(b.dataset.id)};
+
+/* ---------- tabs and sheets ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===b.dataset.tab));
+});
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeSheet(b.closest('.sheet')));
+function closeSheet(s){s.classList.remove('on');if(s.id==='detail'){const a=$('#dAudio');a.pause();if(a.src)URL.revokeObjectURL(a.src);a.removeAttribute('src');openId=null}if(s.id==='settings')saveSettings()}
+
+/* note detail */
+let openId=null,openNoteObj=null;
+async function openNote(id){
+  const n=await getNote(id);if(!n)return;
+  openId=id;openNoteObj=n;
+  $('#dTitle').textContent=longDate(n.createdAt).replace(/,? \d{4}$/,'');
+  $('#dSub').textContent=`${timeOf(n.createdAt)} · ${fmtDur(n.duration)} · ${n.driveAudioId?'Backed up to Drive':'Only on this phone'}`;
+  const t=$('#dText');t.value=n.text||'';grow();
+  $('#dSave').hidden=true;
+  $('#dRetry').hidden=!(n.status==='error'||n.status==='pending'||n.status==='ready');
+  $('#dRetry').textContent=n.status==='ready'?'Transcribe again':'Transcribe now';
+  $('#dStatus').innerHTML=n.status==='error'?`<p class="amsg" style="color:var(--acc)">Transcription failed: ${esc(n.error)}</p>`:n.status==='transcribing'?'<p class="amsg">Transcribing…</p>':n.status==='pending'?'<p class="amsg">Waiting to transcribe.</p>':'';
+  $('#detail').classList.add('on');
+  const a=$('#dAudio');a.removeAttribute('src');$('#dAmsg').textContent='';
+  try{
+    const b=await getAudio(n);
+    if(openId!==id)return;
+    if(b){a.src=URL.createObjectURL(b);a.load()}
+    else $('#dAmsg').textContent=n.driveAudioId?'Reconnect Google Drive to play this recording.':'Audio not found on this device.';
+  }catch(e){$('#dAmsg').textContent='Could not load audio: '+e.message}
+}
+function refreshDetail(id){if(openId===id)openNote(id)}
+function grow(){const t=$('#dText');t.style.height='auto';t.style.height=Math.max(200,t.scrollHeight+4)+'px'}
+$('#dText').oninput=()=>{grow();$('#dSave').hidden=!openNoteObj||$('#dText').value===(openNoteObj.text||'')};
+$('#dSave').onclick=async()=>{const n=await getNote(openId);if(!n)return;n.text=$('#dText').value;n.status='ready';n.error='';n.dirty=true;n.updatedAt=Date.now();await putNote(n);openNoteObj=n;$('#dSave').hidden=true;toast('Saved');render();sync()};
+$('#dRetry').onclick=async()=>{const n=await getNote(openId);if(!n)return;if(n.status==='ready'&&!confirm('Replace the current transcript with a fresh one?'))return;await transcribe(n);sync()};
+$('#dCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#dText').value);toast('Copied')}catch{toast('Could not copy')}};
+$('#dDel').onclick=async()=>{
+  const n=await getNote(openId);if(!n||!confirm('Delete this note? This also moves its files in Google Drive to the bin.'))return;
+  const trash=JSON.parse(LS.get('trash','[]'));trash.push({id:n.id,a:n.driveAudioId||'',t:n.driveTextId||''});LS.set('trash',JSON.stringify(trash));
+  await delNote(n.id);await delAudio(n.id);closeSheet($('#detail'));toast('Deleted');await render();sync();
+};
+
+/* settings */
+function renderDriveStatus(){
+  const last=+LS.get('lastSync',0);
+  let s;
+  if(!linked())s='<b class="bad">Not connected.</b> Notes are stored only on this phone.';
+  else if(syncState==='busy')s='<b class="ok">Syncing…</b>';
+  else if(!token())s='<b class="bad">Signed out.</b> Google sign-ins last an hour; reconnect to back up new notes.';
+  else if(syncState==='err')s=`<b class="bad">Sync error:</b> ${esc(syncErr)}`;
+  else s=`<b class="ok">Connected.</b> ${last?'Last synced '+esc(new Date(last).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})):''}`;
+  $('#driveStatus').innerHTML=s;
+  $('#sConnect').textContent=linked()?'Reconnect':'Connect Google Drive';
+  $('#sDisconnect').hidden=!linked();
+}
+function openSettings(){
+  $('#sKey').value=LS.get('openaiKey');$('#sModel').value=LS.get('model','gpt-transcribe');$('#sLang').value=LS.get('lang');$('#sCid').value=LS.get('gClientId');
+  $('#sOrigin').textContent=location.origin;$('#sRedirect').textContent=redirectUri();
+  renderDriveStatus();$('#settings').classList.add('on');
+}
+function saveSettings(){
+  const hadKey=!!LS.get('openaiKey');
+  LS.set('openaiKey',$('#sKey').value.trim()||null);LS.set('model',$('#sModel').value.trim()||null);LS.set('lang',$('#sLang').value.trim()||null);LS.set('gClientId',$('#sCid').value.trim()||null);
+  render();if(!hadKey&&LS.get('openaiKey'))transcribeQueue();
+}
+$('#gearBtn').onclick=openSettings;
+$('#sConnect').onclick=()=>{saveSettings();connectDrive()};
+$('#sSync').onclick=()=>{saveSettings();sync(true)};
+$('#sDisconnect').onclick=()=>{if(!confirm('Disconnect Google Drive on this phone? Files already in Drive stay there.'))return;['gToken','gExp','gLinked','folderId','indexId'].forEach(k=>LS.set(k,null));setSync('');render()};
+
+/* ---------- start ---------- */
+(async()=>{
+  readAuthHash();
+  for(const n of await allNotes())if(n.status==='transcribing'){n.status='pending';await putNote(n)}
+  await render();
+  transcribeQueue();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){render();if(token())sync()}});
+})();
+}
+</script>
+</body>
+</html>
